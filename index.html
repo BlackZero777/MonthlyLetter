@@ -160,7 +160,15 @@
   .log-item:last-child{border-bottom:none;}
   .log-item .dates{color:var(--moonlight);}
   .log-item .len{color:var(--moonlight-dim);font-size:12px;}
-  .log-item .del{color:var(--moonlight-dim);font-size:12px;padding:6px;cursor:pointer;}
+  .log-item .del,.log-item .edit{background:transparent;border:1px solid var(--line);border-radius:8px;color:var(--moonlight);font-size:12px;padding:8px;cursor:pointer;white-space:nowrap;}
+  .log-item .edit{border-color:var(--gold);}
+  .log-item{gap:6px;flex-wrap:wrap;}
+  .log-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+  .sync-message{font-size:12px;color:var(--moonlight-dim);line-height:1.6;overflow-wrap:anywhere;}
+  #newLogBtn{display:none;margin:8px auto 0;padding:8px 14px;width:auto;font-size:12px;}
+  #legacySync{margin-top:10px;font-size:12px;color:var(--moonlight-dim);}
+  #legacySync summary{cursor:pointer;}
+  #syncNowBtn:disabled,#googleSignInBtn:disabled,#googleSignOutBtn:disabled{opacity:.45;}
 
   .empty-state{
     text-align:center;
@@ -242,7 +250,7 @@
 
   <header>
     <div class="brand">月　信</div>
-    <div class="brand-sub">只記在這支手機裡</div>
+    <div class="brand-sub">私人紀錄・免費使用</div>
   </header>
 
   <div class="moon-stage">
@@ -263,9 +271,12 @@
   </div>
 
   <div class="btn-row">
-    <button class="btn-primary" id="logBtn">記錄這次經期</button>
+    <button class="btn-primary" id="logBtn">記錄經期開始</button>
     <button class="btn-secondary" id="settingsBtn">設定</button>
   </div>
+
+  <button class="btn-secondary" id="newLogBtn">另外補登一筆</button>
+  <div id="homeSyncStatus" class="sync-message" style="text-align:center;margin-top:8px;" aria-live="polite"></div>
 
   <section>
     <div class="section-title">
@@ -289,21 +300,19 @@
     </div>
   </section>
 
-  <div class="note">資料預設只存在這支裝置的瀏覽器裡。<br>想跨手機同步的話，到「設定」連結你自己的 Google 帳號即可。<br><br>
-  <span style="color:var(--gold);">小提醒：</span>iPhone上「主畫面圖示」跟「瀏覽器網址」是兩個分開的儲存空間，
-  記得固定用同一種方式打開，才不會看起來像資料不見了。</div>
+  <div class="note">不登入也可免費使用，資料預設存在目前的瀏覽器。<br>在設定連結 Google 後，可在授權有效期間跨裝置同步。<br>請定期匯出備份；清除瀏覽器資料可能使本機紀錄消失。<br><a href="privacy.html" target="_blank" rel="noopener" style="color:var(--moonlight);display:inline-block;margin-top:12px;">隱私與資料說明</a><br><span style="font-size:11px;">月信 V2.0｜日期預測僅供紀錄參考，不作為醫療或避孕依據。</span></div>
 </div>
 
 <!-- 記錄 modal -->
 <div class="overlay" id="logOverlay">
   <div class="sheet">
-    <h3>記錄經期</h3>
+    <h3 id="logTitle">記錄經期開始</h3>
     <div class="field">
       <label>開始日</label>
       <input type="date" id="startDate">
     </div>
     <div class="field">
-      <label>結束日（還沒結束可留空，之後再補）</label>
+      <label id="endLabel">結束日（可留空，之後再補）</label>
       <input type="date" id="endDate">
     </div>
     <div class="btn-row">
@@ -355,25 +364,26 @@
     <input type="file" id="importFile" accept="application/json" style="display:none;">
 
     <div class="sync-block">
-      <div class="section-title" style="margin-bottom:10px;">Google雲端同步（選用）</div>
-      <div class="sync-status"><span class="sync-dot" id="syncDot"></span><span id="syncStatusText">尚未連結</span></div>
-      <div class="field">
-        <label>你自己申請的 Client ID（只存在這支手機，不會傳給任何人）</label>
-        <input type="text" id="clientId" placeholder="xxxxx.apps.googleusercontent.com">
-      </div>
+      <div class="section-title" style="margin-bottom:10px;">跨裝置同步（選用）</div>
+      <div class="sync-status" aria-live="polite"><span class="sync-dot" id="syncDot"></span><span id="syncStatusText">尚未連結</span></div>
+      <div class="sync-message" id="syncDetail" aria-live="polite"></div>
       <div class="io-row">
-        <button id="googleSignInBtn">登入並連結</button>
+        <button id="googleSignInBtn">使用 Google 帳號連結</button>
         <button id="syncNowBtn">立即同步</button>
       </div>
       <div class="io-row">
-        <button id="googleSignOutBtn">取消連結</button>
+        <button id="googleSignOutBtn">取消連結（保留本機）</button>
       </div>
+      <details id="legacySync">
+        <summary>舊版使用者／進階設定</summary>
+        <div class="field">
+          <label>原有 Google OAuth Client ID（僅存在本機）</label>
+          <input type="text" id="clientId" placeholder="xxxxx.apps.googleusercontent.com" autocomplete="off" spellcheck="false">
+        </div>
+        <div class="sync-message">原本已設定的使用者可繼續沿用，以免與舊雲端資料分離。</div>
+      </details>
       <div class="note" style="text-align:left;padding-top:14px;">
-        只會用 Google 的「應用程式專屬隱藏空間」（appDataFolder）存一個小檔案，
-        看不到也動不到你Drive裡其他任何檔案。<br><br>
-        現在的設計是：平常記錄、刪除、改設定，<b>完全不會自動連線雲端</b>，
-        只存在這支裝置裡。只有你自己按「登入並連結」或「立即同步」時，
-        才會真正跟Google雲端硬碟交換資料。
+        使用同一 Google 帳號即可跨裝置同步。授權有效時，紀錄變動與切回網頁會自動同步；重新開啟頁面或授權過期時，可能需要再次連結。若 Google 尚未允許你的帳號授權，仍可免費使用本機模式。舊版自訂 Client ID 使用者請保留原設定。
       </div>
     </div>
 
@@ -381,8 +391,7 @@
       <button class="btn-secondary" id="closeSettings">關閉</button>
     </div>
     <div class="note" style="padding-top:14px;">
-      <span style="color:var(--gold);">小提醒：</span>改完上面任何設定，記得到「Google雲端同步」按一次「立即同步」，
-      其他裝置才會跟著更新。
+      <span style="color:var(--gold);">小提醒：</span>有連結 Google 時，儲存後會自動同步；未連結時僅儲存在本機。
     </div>
   </div>
 </div>
@@ -483,9 +492,13 @@ function saveData(d){
   try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(d)); }
   catch(e){ alert("儲存失敗，請確認瀏覽器允許儲存資料。"); }
 }
-function touchAndSave(d){
-  d.lastModified = Date.now();
+function nextRevision(d){
+  return Math.max(Date.now(), (Number(d.lastModified)||0)+1);
+}
+function touchAndSave(d, revision=nextRevision(d)){
+  d.lastModified = revision;
   saveData(d);
+  scheduleSync();
 }
 
 let data = loadData();
@@ -602,6 +615,9 @@ function render(){
     }
   }
 
+  const active = logs.length && !logs[logs.length-1].end;
+  $("logBtn").textContent = active ? "記錄經期結束" : "記錄經期開始";
+  $("newLogBtn").style.display = active ? "block" : "none";
   renderCalendar(cycleLen, logs);
   renderLogList(logs);
   $("avgCycle").value = cycleLen;
@@ -701,26 +717,27 @@ function fillLogContainer(container, items){
   items.forEach(l=>{
     const row = document.createElement("div");
     row.className = "log-item";
-    const len = l.end ? (daysBetween(parseISO(l.start), parseISO(l.end))+1)+" 天" : "進行中";
-    row.innerHTML = `
-      <div>
-        <div class="dates">${l.start}${l.end ? " → "+l.end : ""}</div>
-      </div>
-      <div style="display:flex;align-items:center;gap:10px;">
-        <span class="len">${len}</span>
-        <span class="del" data-id="${l.id}">刪除</span>
-      </div>
-    `;
-    container.appendChild(row);
-  });
-  container.querySelectorAll(".del").forEach(btn=>{
-    btn.addEventListener("click", ()=>{
-      if(confirm("確定要刪除這筆紀錄嗎？")){
-        data.logs = data.logs.filter(l=> l.id !== btn.dataset.id);
-        touchAndSave(data);
-        render();
-      }
+    const dates=document.createElement("div");
+    dates.className="dates";
+    dates.textContent=l.start+(l.end?" → "+l.end:"");
+    const actions=document.createElement("div");
+    actions.className="log-actions";
+    const len=document.createElement("span");
+    len.className="len";
+    len.textContent=l.end?(daysBetween(parseISO(l.start),parseISO(l.end))+1)+" 天":"未填結束日";
+    const edit=document.createElement("button");
+    edit.type="button";edit.className="edit";edit.textContent=l.end?"修改":"補填結束日";
+    edit.addEventListener("click",()=>openLogEditor(l.id,!l.end));
+    const del=document.createElement("button");
+    del.type="button";del.className="del";del.textContent="刪除";
+    del.addEventListener("click",()=>{
+      if(!confirm("確定要刪除這筆紀錄嗎？"))return;
+      const rev=nextRevision(data);
+      data.deletedLogs={...(data.deletedLogs||{}),[l.id]:rev};
+      data.logs=data.logs.filter(x=>x.id!==l.id);
+      touchAndSave(data,rev);render();
     });
+    actions.append(len,edit,del);row.append(dates,actions);container.appendChild(row);
   });
 }
 
@@ -728,26 +745,45 @@ $("viewAllLogsBtn").addEventListener("click", ()=> $("logsOverlay").classList.ad
 $("closeLogsOverlay").addEventListener("click", ()=> $("logsOverlay").classList.remove("show"));
 
 // ---- 事件 ----
-$("logBtn").addEventListener("click", ()=>{
-  $("startDate").value = toISO(new Date());
-  $("endDate").value = "";
+let editingId=null;
+function openLogEditor(id=null, endOnly=false){
+  const log=id?data.logs.find(l=>l.id===id):null;
+  if(id&&!log){alert("找不到這筆紀錄，請重新選擇。");return;}
+  editingId=log?log.id:null;
+  $("logsOverlay").classList.remove("show");
+  $("logTitle").textContent=log?(endOnly?"補填結束日":"修改經期紀錄"):"記錄經期開始";
+  $("startDate").value=log?log.start:toISO(new Date());
+  $("startDate").readOnly=!!endOnly;
+  $("endDate").value=log?(log.end||(endOnly?toISO(new Date()):"")):"";
+  $("endDate").required=!!endOnly;
+  $("endLabel").textContent=endOnly?"結束日":"結束日（可留空，之後再補）";
   $("logOverlay").classList.add("show");
+}
+$("logBtn").addEventListener("click",()=>{
+  const logs=sortedLogs(),last=logs[logs.length-1];
+  if(last&&!last.end)openLogEditor(last.id,true);else openLogEditor();
 });
-$("cancelLog").addEventListener("click", ()=> $("logOverlay").classList.remove("show"));
-$("saveLog").addEventListener("click", ()=>{
-  const start = $("startDate").value;
-  const end = $("endDate").value;
-  if(!start){ alert("請選擇開始日期"); return; }
-  if(end && end < start){ alert("結束日不能早於開始日"); return; }
-  data.logs.push({ id: Date.now().toString(36), start, end: end||null });
-  touchAndSave(data);
-  $("logOverlay").classList.remove("show");
-  render();
-  if(localStorage.getItem("yueshin_ics_used") === "1"){
-    if(confirm("要順便更新手機日曆的經期提醒嗎？（會蓋掉舊的預測日期）")){
-      downloadICS();
-    }
+$("newLogBtn").addEventListener("click",()=>openLogEditor());
+$("cancelLog").addEventListener("click",()=>{$("logOverlay").classList.remove("show");editingId=null;});
+$("saveLog").addEventListener("click",()=>{
+  const start=$("startDate").value,end=$("endDate").value;
+  if(!validDate(start)){alert("請選擇有效開始日期");return;}
+  if($("endDate").required&&!end){alert("請選擇結束日期");return;}
+  if(end&&(!validDate(end)||end<start)){alert("結束日不能早於開始日");return;}
+  const rev=nextRevision(data);
+  if(editingId){
+    const ix=data.logs.findIndex(l=>l.id===editingId);
+    if(ix<0){alert("這筆紀錄已不存在，請重新選擇。");return;}
+    if($("startDate").readOnly&&data.logs[ix].start!==start){alert("開始日已在其他裝置更新，請重新開啟這筆紀錄。");return;}
+    data.logs[ix]={...data.logs[ix],start,end:end||null,rev};
+  }else{
+    if(data.logs.some(l=>l.start===start)&&!confirm("已有相同開始日的紀錄，確定另外新增？"))return;
+    const id=globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+"-"+Math.random().toString(36).slice(2);
+    data.logs.push({id,start,end:end||null,rev});
   }
+  touchAndSave(data,rev);editingId=null;
+  $("logOverlay").classList.remove("show");render();
+  if(localStorage.getItem("yueshin_ics_used")==="1"&&confirm("要順便更新手機日曆的經期提醒嗎？"))downloadICS();
 });
 
 $("settingsBtn").addEventListener("click", ()=>{
@@ -759,6 +795,7 @@ $("settingsBtn").addEventListener("click", ()=>{
   $("themeText").value = t.text;
 });
 $("closeSettings").addEventListener("click", ()=>{
+  const before=JSON.stringify([data.avgCycle,data.autoCalc,data.remindDays??2,data.theme]);
   data.avgCycle = parseInt($("avgCycle").value)||28;
   data.autoCalc = $("autoCalc").checked;
   data.remindDays = parseInt($("remindDays").value);
@@ -769,7 +806,9 @@ $("closeSettings").addEventListener("click", ()=>{
     text: $("themeText").value
   };
   applyTheme(data.theme);
-  touchAndSave(data);
+  if(before!==JSON.stringify([data.avgCycle,data.autoCalc,data.remindDays,data.theme])){
+    const rev=nextRevision(data);data.settingsRev=rev;touchAndSave(data,rev);
+  }
   $("settingsOverlay").classList.remove("show");
   render();
 });
@@ -861,11 +900,10 @@ $("importFile").addEventListener("change", (e)=>{
   const reader = new FileReader();
   reader.onload = ()=>{
     try{
-      const parsed = JSON.parse(reader.result);
-      if(!Array.isArray(parsed.logs)) throw new Error("格式不對");
-      data = parsed;
-      if(!data.lastModified) data.lastModified = Date.now();
-      saveData(data);
+      const parsed=normalizeData(JSON.parse(reader.result));
+      if(!confirm("將備份合併至目前資料？已刪除的紀錄不會自動復活。"))return;
+      data=mergeData(data,parsed);
+      touchAndSave(data);applyTheme(data.theme);
       render();
       alert("匯入成功");
     }catch(err){
@@ -875,175 +913,167 @@ $("importFile").addEventListener("change", (e)=>{
   reader.readAsText(file);
 });
 
-// ---- Google 雲端同步（appDataFolder，僅此工具能存取）----
-const DRIVE_FILE_NAME = "yueshin_data.json";
-let tokenClient = null;
-let accessToken = null;
-let isSilentAttempt = false;
-let driveFileId = localStorage.getItem("yueshin_drive_fileid") || null;
-
-function getSavedClientId(){ return localStorage.getItem("yueshin_client_id") || ""; }
-function setSavedClientId(v){ localStorage.setItem("yueshin_client_id", v); }
-
-$("clientId").value = getSavedClientId();
-
-function refreshSyncUI(){
-  $("syncDot").classList.toggle("on", !!accessToken);
-  $("syncStatusText").textContent = accessToken ? "已連結，可自動同步" : "尚未連結";
+function validDate(v){
+  if(typeof v!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(v))return false;
+  const date=new Date(v+"T00:00:00Z");
+  return !isNaN(date)&&date.toISOString().slice(0,10)===v;
 }
-
-function ensureTokenClient(){
-  const clientId = $("clientId").value.trim();
-  if(!clientId){ alert("請先貼上你的 Client ID"); return null; }
-  setSavedClientId(clientId);
-  if(!window.google || !google.accounts || !google.accounts.oauth2){
-    alert("Google 登入元件還在載入，請稍等一秒後再試一次");
-    return null;
+function revision(v){return Number.isSafeInteger(v)&&v>=0?v:0;}
+function normalizeData(raw){
+  if(!raw||!Array.isArray(raw.logs))throw Error("紀錄格式不正確");
+  const deletedLogs={};
+  for(const [id,v] of Object.entries(raw.deletedLogs||{})){
+    if(id!=="__proto__"&&id!=="constructor"&&id!=="prototype"&&revision(v))deletedLogs[id]=v;
   }
-  if(!tokenClient || tokenClient._cid !== clientId){
-    tokenClient = google.accounts.oauth2.initTokenClient({
-      client_id: clientId,
-      scope: "https://www.googleapis.com/auth/drive.appdata",
-      callback: async (resp)=>{
-        if(resp.error){
-          if(!isSilentAttempt) alert("登入失敗："+resp.error);
-          isSilentAttempt = false;
-          return;
-        }
-        accessToken = resp.access_token;
-        localStorage.setItem("yueshin_drive_connected", "1");
-        refreshSyncUI();
-        isSilentAttempt = false;
-        await syncNow(true);
-      }
-    });
-    tokenClient._cid = clientId;
-  }
-  return tokenClient;
-}
-
-$("googleSignInBtn").addEventListener("click", ()=>{
-  const tc = ensureTokenClient();
-  if(tc) tc.requestAccessToken({});
-});
-
-$("googleSignOutBtn").addEventListener("click", ()=>{
-  accessToken = null;
-  driveFileId = null;
-  localStorage.removeItem("yueshin_drive_fileid");
-  localStorage.removeItem("yueshin_drive_connected");
-  refreshSyncUI();
-  alert("已取消連結，本機資料仍保留");
-});
-
-async function driveFetch(url, opts={}){
-  const res = await fetch(url, {
-    ...opts,
-    headers: { ...(opts.headers||{}), Authorization: "Bearer "+accessToken }
+  const logs=raw.logs.map(l=>{
+    if(!l||typeof l.id!=="string"||!l.id||["__proto__","constructor","prototype"].includes(l.id)||!validDate(l.start)||(l.end!=null&&l.end!==""&&(!validDate(l.end)||l.end<l.start)))throw Error("紀錄內容不正確");
+    return {id:l.id,start:l.start,end:l.end||null,rev:revision(l.rev)};
   });
-  if(res.status === 401){
-    accessToken = null;
-    refreshSyncUI();
-    throw new Error("登入已過期，請重新按「登入並連結」");
+  const color=v=>typeof v==="string"&&/^#[0-9a-f]{6}$/i.test(v);
+  const theme={};for(const k of ["bg","text","accent"])theme[k]=color(raw.theme?.[k])?raw.theme[k]:DEFAULT_THEME[k];
+  return {logs,deletedLogs,lastModified:revision(raw.lastModified),settingsRev:revision(raw.settingsRev??raw.lastModified),avgCycle:Math.min(60,Math.max(15,Number(raw.avgCycle)||28)),autoCalc:raw.autoCalc!==false,remindDays:Math.min(14,Math.max(0,Number(raw.remindDays??2)||0)),theme};
+}
+function mergeData(a,b){
+  const local=normalizeData(a),remote=normalizeData(b);
+  const deletedLogs={...local.deletedLogs};
+  for(const [id,v] of Object.entries(remote.deletedLogs))deletedLogs[id]=Math.max(deletedLogs[id]||0,v);
+  const map=new Map();
+  for(const l of [...local.logs,...remote.logs]){
+    if((deletedLogs[l.id]||0)>0)continue;
+    const old=map.get(l.id);
+    if(!old||l.rev>old.rev||(l.rev===old.rev&&((!!l.end&&!old.end)||((!!l.end===!!old.end)&&JSON.stringify(l)>JSON.stringify(old)))))map.set(l.id,l);
   }
+  const settingsKey=d=>JSON.stringify([d.avgCycle,d.autoCalc,d.remindDays,d.theme]);
+  const chosen=remote.settingsRev>local.settingsRev||(remote.settingsRev===local.settingsRev&&settingsKey(remote)>settingsKey(local))?remote:local;
+  return {...chosen,logs:[...map.values()].sort((a,b)=>a.start.localeCompare(b.start)||a.id.localeCompare(b.id)),deletedLogs:Object.fromEntries(Object.entries(deletedLogs).sort(([a],[b])=>a.localeCompare(b))),lastModified:Math.max(local.lastModified,remote.lastModified),settingsRev:chosen.settingsRev};
+}
+
+// ---- Google Drive 私人同步：權杖只留在記憶體，重新開頁需授權 ----
+const PUBLIC_CLIENT_ID="454948246866-h21pjukvnu5v9g6dbbndjl1l26a20f6n.apps.googleusercontent.com"; // Web OAuth public client identifier; no secret
+const DRIVE_FILE_NAME="yueshin_data.json";
+let accessToken=null,expiresAt=0,activeClientId="",syncBusy=false,linkBusy=false,syncAgain=false,syncTimer=null,lastError="";
+let linkedAccount=null;
+const OWNER_KEY="yueshin_sync_owner_v2",LAST_KEY="yueshin_sync_last_v2";
+function getSavedClientId(){return localStorage.getItem("yueshin_client_id")||"";}
+$("clientId").value=getSavedClientId();
+$("legacySync").open=!PUBLIC_CLIENT_ID&&!!getSavedClientId();
+function tokenValid(){return !!accessToken&&Date.now()<expiresAt;}
+function refreshSyncUI(){
+  const ok=tokenValid(),last=Number(localStorage.getItem(LAST_KEY)||0);
+  const status=linkBusy?"正在連結":syncBusy?"同步中":ok?(lastError?"同步未完成":"已連結・自動同步"):(localStorage.getItem(OWNER_KEY)||getSavedClientId()?"需要重新連結":"本機模式");
+  $("syncDot").classList.toggle("on",ok&&!lastError);
+  $("syncStatusText").textContent=status;
+  $("homeSyncStatus").textContent=status+(last?"｜上次成功 "+new Date(last).toLocaleString("zh-TW"):"")+(lastError?"｜"+lastError:"");
+  $("syncDetail").textContent=(linkedAccount?.emailAddress?"帳號："+linkedAccount.emailAddress+"｜":"")+(last?"上次成功："+new Date(last).toLocaleString("zh-TW")+"。":"")+(lastError||(!PUBLIC_CLIENT_ID&&!getSavedClientId()?"公開登入尚待管理者設定；既有使用者可使用進階設定。":""));
+  $("googleSignInBtn").disabled=linkBusy||syncBusy;
+  $("syncNowBtn").disabled=linkBusy||syncBusy;
+  $("googleSignOutBtn").disabled=linkBusy||syncBusy||!accessToken;
+}
+function clearToken(){accessToken=null;expiresAt=0;linkedAccount=null;activeClientId="";}
+async function driveFetch(url,opts={}){
+  if(!tokenValid()){clearToken();throw Error("授權已到期，請重新連結 Google");}
+  const res=await fetch(url,{...opts,headers:{...(opts.headers||{}),Authorization:"Bearer "+accessToken}});
+  if(res.status===401){clearToken();throw Error("授權已到期，請重新連結 Google");}
+  if(!res.ok)throw Error("Google Drive 操作失敗（HTTP "+res.status+"）");
   return res;
 }
-
-async function findRemoteFile(){
-  if(driveFileId) return driveFileId;
-  const res = await driveFetch(
-    "https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=" +
-    encodeURIComponent(`name='${DRIVE_FILE_NAME}'`) + "&fields=files(id)"
-  );
-  const json = await res.json();
-  if(json.files && json.files.length){
-    driveFileId = json.files[0].id;
-    localStorage.setItem("yueshin_drive_fileid", driveFileId);
-    return driveFileId;
-  }
-  return null;
+function requestLink(){
+  if(linkBusy||syncBusy)return;
+  const cid=$("clientId").value.trim()||PUBLIC_CLIENT_ID;
+  if(!cid){lastError="公開登入尚未設定。舊版使用者可在進階設定輸入原 Client ID。";refreshSyncUI();return;}
+  if(!/^[\w-]+\.apps\.googleusercontent\.com$/.test(cid)){lastError="Client ID 格式不正確";refreshSyncUI();return;}
+  if(!window.google?.accounts?.oauth2){lastError="Google 登入元件未載入，請確認網路後重試";refreshSyncUI();return;}
+  clearToken();lastError="";linkBusy=true;refreshSyncUI();
+  const fail=msg=>{clearToken();linkBusy=false;lastError=msg;refreshSyncUI();};
+  try{
+    const client=google.accounts.oauth2.initTokenClient({
+      client_id:cid,scope:"https://www.googleapis.com/auth/drive.appdata",
+      error_callback:()=>fail("Google 登入視窗已關閉或無法開啟"),
+      callback:async resp=>{
+        if(resp.error||!resp.access_token){fail("Google 未完成授權"+(resp.error?"（"+resp.error+"）":"")+"；可繼續使用本機紀錄。");return;}
+        accessToken=resp.access_token;expiresAt=Date.now()+Math.max(0,(Number(resp.expires_in)||3600)-30)*1000;
+        try{
+          const about=await (await driveFetch("https://www.googleapis.com/drive/v3/about?fields=user(permissionId,emailAddress)")).json();
+          const user=about.user;
+          if(!user?.permissionId)throw Error("無法確認 Google 帳號身分");
+          const owner=JSON.stringify([cid,user.permissionId]);
+          const previous=localStorage.getItem(OWNER_KEY);
+          if(previous&&previous!==owner)throw Error("本機資料已綁定另一帳號或應用程式。為保護隱私，請使用原帳號／原 Client ID，或使用獨立瀏覽器設定檔。");
+          if(!previous&&data.logs.length&&!confirm("確認將這個瀏覽器的現有紀錄與 "+(user.emailAddress||"此 Google 帳號")+" 同步？"))throw Error("已取消連結，本機資料保留");
+          localStorage.setItem(OWNER_KEY,owner);
+          if(cid!==PUBLIC_CLIENT_ID)localStorage.setItem("yueshin_client_id",cid);
+          linkedAccount=user;activeClientId=cid;linkBusy=false;refreshSyncUI();await syncNow(false);
+        }catch(e){fail(e.message);}
+      }
+    });
+    client.requestAccessToken({prompt:"select_account"});
+  }catch(e){fail("Google 登入無法啟動");}
 }
-
-async function fetchRemoteData(fileId){
-  const res = await driveFetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`);
-  if(!res.ok) return null;
-  try{ return await res.json(); } catch(e){ return null; }
+$("googleSignInBtn").addEventListener("click",requestLink);
+$("googleSignOutBtn").addEventListener("click",()=>{
+  if(syncBusy||linkBusy)return;
+  clearToken();lastError="已取消連結，本機紀錄仍保留";refreshSyncUI();
+});
+async function listRemoteFiles(){
+  const files=[];let page="";
+  do{
+    const params=new URLSearchParams({spaces:"appDataFolder",q:"name='"+DRIVE_FILE_NAME+"'",fields:"nextPageToken,files(id,size)",pageSize:"100"});
+    if(page)params.set("pageToken",page);
+    const result=await (await driveFetch("https://www.googleapis.com/drive/v3/files?"+params)).json();
+    if(!Array.isArray(result.files))throw Error("無法確認雲端檔案清單");
+    files.push(...result.files);page=result.nextPageToken||"";
+  }while(page);
+  return files.sort((a,b)=>a.id.localeCompare(b.id));
 }
-
+async function fetchRemoteData(file){
+  const res=await driveFetch("https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(file.id)+"?alt=media");
+  const body=await res.text();
+  if(!body.trim()&&file.size==="0")return null;
+  try{return normalizeData(JSON.parse(body));}catch(e){throw Error("雲端紀錄格式異常，已停止寫入以保護資料");}
+}
 async function createRemoteFile(payload){
-  const createRes = await driveFetch("https://www.googleapis.com/drive/v3/files", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ name: DRIVE_FILE_NAME, parents: ["appDataFolder"] })
-  });
-  const created = await createRes.json();
-  driveFileId = created.id;
-  localStorage.setItem("yueshin_drive_fileid", driveFileId);
-  await driveFetch(`https://www.googleapis.com/upload/drive/v3/files/${driveFileId}?uploadType=media`, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload)
-  });
+  const boundary="monthlyletter-"+(globalThis.crypto?.randomUUID?.()||Math.random().toString(36).slice(2));
+  const body="--"+boundary+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+JSON.stringify({name:DRIVE_FILE_NAME,parents:["appDataFolder"]})+"\r\n--"+boundary+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+JSON.stringify(payload)+"\r\n--"+boundary+"--\r\n";
+  const result=await (await driveFetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id",{method:"POST",headers:{"Content-Type":"multipart/related; boundary="+boundary},body})).json();
+  if(!result.id)throw Error("無法確認雲端檔案建立結果");
 }
-
-async function pushRemote(){
-  if(!accessToken) return;
+async function syncNow(manual=false){
+  if(!tokenValid()||!linkedAccount){if(manual)requestLink();else refreshSyncUI();return;}
+  if(syncBusy){syncAgain=true;return;}
+  if(!navigator.onLine){lastError="離線，紀錄已保留本機";refreshSyncUI();return;}
+  syncBusy=true;lastError="";refreshSyncUI();
   try{
-    const fileId = await findRemoteFile();
-    if(fileId){
-      await driveFetch(`https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=media`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data)
-      });
-    } else {
-      await createRemoteFile(data);
+    const files=await listRemoteFiles();
+    const remotes=[];
+    for(const file of files)remotes.push(await fetchRemoteData(file));
+    let merged=normalizeData(data);
+    for(const remote of remotes)if(remote)merged=mergeData(merged,remote);
+    // 先確保本機備份成功，再寫入雲端；不要吞掉寫入錯誤。
+    localStorage.setItem(STORAGE_KEY,JSON.stringify(merged));
+    data=merged;
+    if(!$("settingsOverlay").classList.contains("show")){applyTheme(data.theme);render();}
+    const serialized=JSON.stringify(merged);
+    if(!files.length)await createRemoteFile(merged);
+    else if(!remotes[0]||JSON.stringify(remotes[0])!==serialized){
+      await driveFetch("https://www.googleapis.com/upload/drive/v3/files/"+encodeURIComponent(files[0].id)+"?uploadType=media",{method:"PATCH",headers:{"Content-Type":"application/json"},body:serialized});
     }
-  }catch(e){ console.warn("同步失敗：", e.message); }
+    localStorage.setItem(LAST_KEY,String(Date.now()));lastError="";
+  }catch(e){lastError=e.message||"同步失敗，本機紀錄保留";}
+  finally{syncBusy=false;refreshSyncUI();if(syncAgain){syncAgain=false;scheduleSync();}}
 }
-
-function mergeData(local, remote){
-  const map = new Map();
-  (local.logs||[]).forEach(l=> map.set(l.id, l));
-  (remote.logs||[]).forEach(l=> { if(!map.has(l.id)) map.set(l.id, l); });
-  const merged = { ...local };
-  merged.logs = Array.from(map.values()).sort((a,b)=> a.start.localeCompare(b.start));
-  merged.lastModified = Math.max(local.lastModified||0, remote.lastModified||0);
-  if((remote.lastModified||0) > (local.lastModified||0)){
-    merged.avgCycle = remote.avgCycle;
-    merged.autoCalc = remote.autoCalc;
-    merged.remindDays = remote.remindDays;
-    merged.theme = remote.theme || local.theme;
-  }
-  return merged;
+function scheduleSync(){
+  clearTimeout(syncTimer);
+  if(syncBusy){syncAgain=true;return;}
+  if(tokenValid()&&linkedAccount)syncTimer=setTimeout(()=>syncNow(false),350);
+  else refreshSyncUI();
 }
-
-async function syncNow(silent){
-  if(!accessToken){ if(!silent) alert("請先登入並連結"); return; }
-  try{
-    const fileId = await findRemoteFile();
-    let remote = null;
-    if(fileId) remote = await fetchRemoteData(fileId);
-    let gained = 0;
-    if(remote){
-      const before = data.logs.length;
-      data = mergeData(data, remote);
-      gained = data.logs.length - before;
-      saveData(data);
-      applyTheme(data.theme);
-      render();
-      refreshSyncUI();
-    }
-    await pushRemote();
-    if(!silent){
-      alert(gained > 0 ? `同步完成，補進了 ${gained} 筆雲端上的紀錄` : "同步完成");
-    }
-  }catch(e){
-    if(!silent) alert("同步失敗："+e.message);
-  }
-}
-
-$("syncNowBtn").addEventListener("click", ()=> syncNow(false));
+$("syncNowBtn").addEventListener("click",()=>syncNow(true));
+window.addEventListener("online",()=>syncNow(false));
+window.addEventListener("offline",()=>{if(linkedAccount){lastError="離線，紀錄已保留本機";refreshSyncUI();}});
+window.addEventListener("focus",()=>syncNow(false));
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)syncNow(false);});
+window.addEventListener("storage",e=>{if(e.key===STORAGE_KEY&&e.newValue){try{data=mergeData(data,JSON.parse(e.newValue));if(!$("settingsOverlay").classList.contains("show")){applyTheme(data.theme);render();}scheduleSync();}catch(_){}}});
+setInterval(()=>{if(!document.hidden)syncNow(false);},60000);
 
 refreshSyncUI();
 render();
